@@ -1153,8 +1153,13 @@ fn show_editor_suggestions(ui: &mut egui::Ui, suggestion: EditorSuggestion<'_>) 
     // `spacing.interact_size.y` floor, so a one-line cell editor's response can reach below a short
     // cell and touch the visible quadrant even while the cell itself is hidden under a frozen row.
     if mine && ui.max_rect().intersect(ui.clip_rect()).is_positive() && (!ed.autocomplete.is_empty() || ed.current_function().is_some()) {
-        let below = resp.rect.left_bottom() + vec2(0.0, 4.0);
         let language = app.ui.language;
+        let below = if language.is_rtl() && !ed.from_formula_bar {
+            // In RTL sheet, align the popup to the right edge of the cell so it flows naturally inwards.
+            resp.rect.right_bottom() + vec2(-220.0, 4.0)
+        } else {
+            resp.rect.left_bottom() + vec2(0.0, 4.0)
+        };
         // Areas have their own clip rect: keep cell helpers inside the worksheet.
         let bounds = if ed.from_formula_bar { ui.ctx().content_rect() } else { ui.clip_rect() };
         egui::Area::new(id.with("ac")).fixed_pos(below).constrain_to(bounds).order(egui::Order::Tooltip).show(ui.ctx(), |ui| {
