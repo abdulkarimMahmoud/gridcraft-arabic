@@ -17,7 +17,7 @@ pub const MAX_DEPTH: usize = 256;
 /// bytes, so a highly-compressible part of endless empty elements could fit the package byte
 /// limit and still take gigabytes of tree before any semantic check ran. Parts whose big runs
 /// matter (worksheet rows, shared strings) are streamed instead and never hold this tree.
-pub const MAX_XML_NODES: usize = 1_000_000;
+pub const MAX_XML_NODES: usize = 20_000_000;
 
 /// An element: local name (namespace prefix dropped), attributes by local name, children and
 /// its direct text content.

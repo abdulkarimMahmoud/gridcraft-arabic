@@ -584,41 +584,40 @@ pub fn message_box(app: &mut SheetApp, ctx: &egui::Context) {
     let title = app.ui.language.tr(&title).to_owned();
     let msg = app.ui.language.tr_error(&msg);
     let mut close = false;
-    egui::Modal::new(egui::Id::unique("message_box")).show(ctx, |ui| {
-        ui.set_width(380.0);
-        let content_layout = if app.ui.language.is_rtl() {
-            egui::Layout::right_to_left(egui::Align::Center)
-        } else {
-            egui::Layout::left_to_right(egui::Align::Center)
-        };
-        ui.with_layout(content_layout, |ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
-            let t = Tokens::get(ui.ctx());
-            ui.painter().circle_filled(r.center(), 16.0, t.warning);
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, "!", theme::ui_bold(20.0), t.on_warning);
-            ui.vertical(|ui| {
-                ui.label(egui::RichText::new(title).strong());
-                ui.add(egui::Label::new(msg).wrap());
+    let t = Tokens::get(ctx);
+    egui::Window::new("message_box_window")
+        .title_bar(false)
+        .resizable(false)
+        .collapsible(false)
+        .fixed_size(vec2(420.0, 160.0))
+        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .order(egui::Order::Foreground)
+        .frame(egui::Frame::new().fill(t.window).inner_margin(16.0).corner_radius(8.0).stroke(egui::Stroke::new(1.0, t.separator)))
+        .show(ctx, |ui| {
+            ui.set_width(400.0);
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2(36.0, 36.0), Sense::hover());
+                ui.painter().circle_filled(r.center(), 16.0, t.warning);
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, "!", theme::ui_bold(20.0), t.on_warning);
+                ui.add_space(8.0);
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new(&title).font(theme::ui_bold(14.0)).color(t.text));
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(egui::RichText::new(&msg).font(theme::ui_font(13.0)).color(t.text)).wrap());
+                });
+            });
+            ui.add_space(16.0);
+            let ok_text = app.ui.language.tr("OK");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let ok_btn = ui.add_sized(
+                    egui::vec2(90.0, 28.0),
+                    egui::Button::new(egui::RichText::new(ok_text).strong().color(t.on_accent)).fill(t.accent),
+                );
+                if ok_btn.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape)) {
+                    close = true;
+                }
             });
         });
-        ui.add_space(14.0);
-        let ok_text = app.ui.language.tr("OK");
-        let button_layout = if app.ui.language.is_rtl() {
-            egui::Layout::left_to_right(egui::Align::Center)
-        } else {
-            egui::Layout::right_to_left(egui::Align::Center)
-        };
-        ui.with_layout(button_layout, |ui| {
-            let t = Tokens::get(ui.ctx());
-            let ok_btn = ui.add_sized(
-                egui::vec2(90.0, 28.0),
-                egui::Button::new(egui::RichText::new(ok_text).strong().color(t.on_accent)).fill(t.accent),
-            );
-            if ok_btn.clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Escape)) {
-                close = true;
-            }
-        });
-    });
     if close {
         app.message = None;
         // Back to the entry the message was about (a validation alert, a formula error), so it can
@@ -655,17 +654,23 @@ pub fn toast(app: &mut SheetApp, ctx: &egui::Context) {
 pub fn notice_bar(app: &mut SheetApp, ui: &mut Ui) {
     let Some(notice) = app.notice.clone() else { return };
     let t = Tokens::get(ui.ctx());
+    let rtl = app.ui.language.is_rtl();
     let (bg, border) = match notice.kind {
         crate::NoticeKind::Warning => (t.notice_warn_bg, t.notice_warn_border),
         crate::NoticeKind::Info => (t.notice_info_bg, t.notice_info_border),
     };
     let mut dismiss = false;
     let mut action: Option<(String, String)> = None;
-    egui::Panel::top("notice_bar").frame(egui::Frame::NONE.fill(bg).inner_margin(egui::Margin::symmetric(12, 0))).show(ui, |ui| {
+    egui::Panel::top("notice_bar").frame(egui::Frame::NONE.fill(bg).inner_margin(egui::Margin::symmetric(12, 4))).show(ui, |ui| {
         // Bottom border as a 1px strip spanning the bar.
         let bar = ui.max_rect();
         ui.painter().rect_stroke(bar, 0.0, Stroke::new(1.0, border), StrokeKind::Inside);
-        ui.horizontal_centered(|ui| {
+        let layout = if rtl {
+            egui::Layout::right_to_left(egui::Align::Center)
+        } else {
+            egui::Layout::left_to_right(egui::Align::Center)
+        };
+        ui.with_layout(layout, |ui| {
             let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
             icons::paint(
                 ui.painter(),
@@ -677,13 +682,19 @@ pub fn notice_bar(app: &mut SheetApp, ui: &mut Ui) {
                 border,
             );
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(&notice.text).font(theme::ui_font(12.5)).color(t.text));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let translated_notice = app.ui.language.tr_error(&notice.text);
+            ui.label(egui::RichText::new(translated_notice).font(theme::ui_font(12.5)).color(t.text));
+            let opposite_layout = if rtl {
+                egui::Layout::left_to_right(egui::Align::Center)
+            } else {
+                egui::Layout::right_to_left(egui::Align::Center)
+            };
+            ui.with_layout(opposite_layout, |ui| {
                 if icon_button(ui, Icon::Close, t.text_dim, "Dismiss", vec2(20.0, 20.0)).clicked() {
                     dismiss = true;
                 }
                 if let Some((label, dialog)) = &notice.action
-                    && ui.button(egui::RichText::new(label).font(theme::ui_font(12.5))).clicked()
+                    && ui.button(egui::RichText::new(app.ui.language.tr(label)).font(theme::ui_font(12.5))).clicked()
                 {
                     action = Some((label.clone(), dialog.clone()));
                 }
