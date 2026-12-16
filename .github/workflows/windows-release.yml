@@ -56,8 +56,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.16.0-arabic
-          name: GridCraft Arabic Release v0.16.0
+          tag_name: ${{ github.ref_name }}
+          name: GridCraft Arabic Release ${{ github.ref_name }}
           draft: false
           prerelease: false
           files: dist/release/*
